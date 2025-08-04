@@ -249,7 +249,7 @@ class ContactFormTester:
         """Test database storage of contact submissions"""
         print("\n🔍 Testing Database Storage...")
         
-        if not self.db:
+        if self.db is None:
             print("❌ Database connection not available")
             self.test_results['database']['failed'] += 1
             self.test_results['database']['details'].append("Database connection not available")
