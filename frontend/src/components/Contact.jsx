@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Phone, Mail, MapPin, Send, MessageCircle, Instagram } from 'lucide-react';
-import { mockData, submitContactForm } from '../data/mock';
+import { mockData } from '../data/mock';
+import { submitContactForm } from '../services/api';
 import { useToast } from '../hooks/use-toast';
 
 const Contact = () => {
