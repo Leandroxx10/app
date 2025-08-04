@@ -4,8 +4,8 @@ export const mockData = {
     fullName: "SNO - Seu Negócio Online",
     slogan: "Transformamos ideias em presença digital",
     description: "A SNO nasceu para ajudar empresas e empreendedores a marcarem presença online de forma profissional, com soluções acessíveis e sob medida.",
-    whatsapp: "5521999999999",
-    whatsappLink: "https://wa.me/5521999999999?text=Olá,+quero+criar+meu+site+com+a+SNO!",
+    whatsapp: "5511963290107",
+    whatsappLink: "https://wa.me/5511963290107?text=Olá,+quero+criar+meu+site+com+a+SNO!",
     email: "contato@sno.digital",
     instagram: "@sno.digital"
   },
