@@ -1,15 +1,16 @@
-from fastapi import FastAPI, APIRouter
+from fastapi import FastAPI, APIRouter, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
 from dotenv import load_dotenv
-from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 import os
 import logging
 from pathlib import Path
-from pydantic import BaseModel, Field
-from typing import List
-import uuid
 from datetime import datetime
 
+# Import our models and services
+from models import ContactFormRequest, ContactFormResponse, ContactSubmission
+from email_service import EmailService
+from rate_limiter import RateLimiter
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -19,49 +20,15 @@ mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
 
-# Create the main app without a prefix
+# Initialize services
+email_service = EmailService()
+rate_limiter = RateLimiter()
+
+# Create the main app
 app = FastAPI()
 
-# Create a router with the /api prefix
+# Create API router
 api_router = APIRouter(prefix="/api")
-
-
-# Define Models
-class StatusCheck(BaseModel):
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=datetime.utcnow)
-
-class StatusCheckCreate(BaseModel):
-    client_name: str
-
-# Add your routes to the router instead of directly to app
-@api_router.get("/")
-async def root():
-    return {"message": "Hello World"}
-
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.dict()
-    status_obj = StatusCheck(**status_dict)
-    _ = await db.status_checks.insert_one(status_obj.dict())
-    return status_obj
-
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    status_checks = await db.status_checks.find().to_list(1000)
-    return [StatusCheck(**status_check) for status_check in status_checks]
-
-# Include the router in the main app
-app.include_router(api_router)
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_credentials=True,
-    allow_origins=["*"],
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
 
 # Configure logging
 logging.basicConfig(
@@ -69,6 +36,102 @@ logging.basicConfig(
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
 )
 logger = logging.getLogger(__name__)
+
+@api_router.get("/")
+async def root():
+    return {"message": "SNO Website API is running"}
+
+@api_router.post("/contact", response_model=ContactFormResponse)
+async def submit_contact_form(form_data: ContactFormRequest, request: Request):
+    """
+    Handle contact form submissions
+    """
+    try:
+        # Get client IP for rate limiting
+        client_ip = request.client.host
+        user_agent = request.headers.get("user-agent", "")
+        
+        # Apply rate limiting (5 requests per 15 minutes per IP)
+        if not rate_limiter.is_allowed(client_ip, max_requests=5, window_minutes=15):
+            remaining_time = rate_limiter.get_reset_time(client_ip, window_minutes=15)
+            raise HTTPException(
+                status_code=429, 
+                detail={
+                    "success": False,
+                    "message": "Muitas tentativas. Tente novamente em alguns minutos.",
+                    "reset_time": remaining_time.isoformat() if remaining_time else None
+                }
+            )
+        
+        # Create submission record
+        submission = ContactSubmission(
+            name=form_data.name,
+            email=form_data.email,
+            message=form_data.message,
+            ip_address=client_ip,
+            user_agent=user_agent
+        )
+        
+        # Store in database
+        await db.contact_submissions.insert_one(submission.dict())
+        logger.info(f"Contact form submitted by {form_data.name} ({form_data.email})")
+        
+        # Send email notification
+        email_success, email_message = email_service.send_contact_form_email(form_data.dict())
+        
+        if not email_success:
+            logger.error(f"Email sending failed: {email_message}")
+            # Don't fail the request if email fails, just log it
+            
+        # Return success response
+        return ContactFormResponse(
+            success=True,
+            message="Mensagem enviada com sucesso! Entraremos em contato em breve."
+        )
+        
+    except HTTPException:
+        # Re-raise HTTP exceptions (like rate limiting)
+        raise
+    except Exception as e:
+        logger.error(f"Error processing contact form: {str(e)}")
+        raise HTTPException(
+            status_code=500,
+            detail={
+                "success": False,
+                "message": "Erro interno do servidor. Tente novamente mais tarde."
+            }
+        )
+
+@api_router.get("/contact/stats")
+async def get_contact_stats():
+    """
+    Get contact form submission statistics
+    """
+    try:
+        total_submissions = await db.contact_submissions.count_documents({})
+        today_submissions = await db.contact_submissions.count_documents({
+            "timestamp": {"$gte": datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)}
+        })
+        
+        return {
+            "total_submissions": total_submissions,
+            "today_submissions": today_submissions
+        }
+    except Exception as e:
+        logger.error(f"Error getting contact stats: {str(e)}")
+        raise HTTPException(status_code=500, detail="Erro ao obter estatísticas")
+
+# Include the router in the main app
+app.include_router(api_router)
+
+# Add CORS middleware
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 @app.on_event("shutdown")
 async def shutdown_db_client():
