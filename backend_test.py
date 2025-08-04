@@ -58,7 +58,7 @@ class ContactFormTester:
     def cleanup_test_data(self):
         """Clean up test data from database"""
         try:
-            if self.db:
+            if self.db is not None:
                 # Remove test submissions
                 result = self.db.contact_submissions.delete_many({
                     "email": {"$regex": "test.*@.*"}
