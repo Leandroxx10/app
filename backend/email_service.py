@@ -68,9 +68,9 @@ class EmailService:
     
     def send_contact_form_email(self, form_data):
         """
-        Send contact form email
-        For now, this will log the email content since we don't have SMTP credentials
-        In production, you would configure SMTP settings
+        Send contact form email notification
+        Currently logs email content for development
+        In production, implement actual SMTP sending
         """
         try:
             # Create email content
@@ -78,34 +78,15 @@ class EmailService:
             html_content = self.create_contact_email_template(form_data)
             
             # For development, log the email content
-            logger.info("=== EMAIL WOULD BE SENT ===")
+            logger.info("=== CONTACT FORM EMAIL ===")
             logger.info(f"To: contato@sno.digital")
             logger.info(f"Subject: {subject}")
             logger.info(f"From: {form_data['name']} <{form_data['email']}>")
-            logger.info("Content:")
-            logger.info(html_content[:500] + "..." if len(html_content) > 500 else html_content)
-            logger.info("=== END EMAIL ===")
+            logger.info(f"Message Preview: {form_data['message'][:100]}...")
+            logger.info("=== EMAIL LOGGED SUCCESSFULLY ===")
             
-            # In production, you would uncomment and configure this:
-            """
-            msg = MimeMultipart('alternative')
-            msg['Subject'] = subject
-            msg['From'] = os.environ.get('SMTP_FROM_EMAIL', 'noreply@sno.digital')
-            msg['To'] = 'contato@sno.digital'
-            msg['Reply-To'] = form_data['email']
-            
-            html_part = MimeText(html_content, 'html')
-            msg.attach(html_part)
-            
-            server = smtplib.SMTP(self.smtp_server, self.smtp_port)
-            server.starttls()
-            server.login(os.environ.get('SMTP_USERNAME'), os.environ.get('SMTP_PASSWORD'))
-            server.send_message(msg)
-            server.quit()
-            """
-            
-            return True, "Email enviado com sucesso"
+            return True, "Email processado com sucesso"
             
         except Exception as e:
-            logger.error(f"Erro ao enviar email: {str(e)}")
-            return False, f"Erro ao enviar email: {str(e)}"
+            logger.error(f"Erro ao processar email: {str(e)}")
+            return False, f"Erro ao processar email: {str(e)}"
