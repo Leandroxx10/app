@@ -136,14 +136,4 @@ export const mockData = {
   ]
 };
 
-export const submitContactForm = async (formData) => {
-  // Mock function - will be replaced with real API call
-  return new Promise((resolve) => {
-    setTimeout(() => {
-      resolve({
-        success: true,
-        message: "Mensagem enviada com sucesso! Entraremos em contato em breve."
-      });
-    }, 2000);
-  });
-};
+// Contact form submission moved to /src/services/api.js
