@@ -18,6 +18,7 @@ node_modules/
 
 # Testing
 /coverage
+backend_test.py
 
 # Next.js
 /.next/
@@ -31,6 +32,11 @@ dist/
 dist
 
 # Environment files (comprehensive coverage)
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
 
 *token.json*
 *credentials.json*
@@ -41,28 +47,41 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 dump.rdb
+*.log
 
 # System files
 .DS_Store
 *.pem
+Thumbs.db
+ehthumbs.db
+Desktop.ini
 
 # Python
 __pycache__/
 *pyc*
 venv/
 .venv/
+*.py[cod]
+*$py.class
+*.so
 
 # Development tools
 chainlit.md
 .chainlit
 .ipynb_checkpoints/
 .ac
+test_result.md
+contracts.md
 
 # Deployment
 .vercel
+.netlify
 
 # Data and databases
 agenthub/agents/youtube/db
+*.sqlite
+*.sqlite3
+*.db
 
 # Archive files and large assets
 **/*.zip
@@ -77,4 +96,14 @@ agenthub/agents/youtube/db
 .cache/
 
 # Mobile development
-android-sdk/ 
+android-sdk/
+
+# Temporary files
+*.tmp
+*.temp
+*.swp
+*.swo
+
+# Backup files
+*.backup
+*.bak 
